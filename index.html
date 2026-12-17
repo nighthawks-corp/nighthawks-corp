@@ -275,7 +275,7 @@ $('#out').onclick=async()=>{if(LIVE)await auth.signOut();else{localStorage.remov
 
 /* ---- navigation + views ---- */
 function nav(){
- const t=me.role==='admin'?[['store','Store'],['orders','Orders ('+orders.filter(o=>o.status==='pending').length+')'],['users','Users ('+users.length+')'],['lic','Licenses'],['apps','App Controls'],['discord','Discord'],['subs','KeyAuth (legacy)']]:[['store','Store'],['lib','My Orders'+(fresh.size?' ('+fresh.size+' new)':'')],['mylic','My Licenses']];
+ const t=me.role==='admin'?[['store','Store'],['orders','Orders ('+orders.filter(o=>o.status==='pending').length+')'],['users','Users ('+users.length+')'],['lic','Licenses'],['apps','App Controls'],['discord','Discord'],['res','Resellers'],['subs','KeyAuth (legacy)']]:[['store','Store'],['lib','My Orders'+(fresh.size?' ('+fresh.size+' new)':'')],['mylic','My Licenses'],...(me.role==='reseller'?[['sell','Reseller']]:[])];
  $('#nav').innerHTML=t.map(([k,l])=>`<button type="button" class="${tab===k?'on':''}" data-t="${k}">${l}</button>`).join('');
  $('#nav').querySelectorAll('button').forEach(b=>b.onclick=()=>{if(tab==='lib'&&b.dataset.t!=='lib')clearFresh();tab=b.dataset.t;nav();render()});
 }
@@ -289,6 +289,8 @@ function render(){
  else if(tab==='lic'&&me.role==='admin')v.innerHTML=licHTML();
  else if(tab==='apps'&&me.role==='admin')v.innerHTML=appsHTML();
  else if(tab==='discord'&&me.role==='admin')v.innerHTML=discordHTML();
+ else if(tab==='res'&&me.role==='admin')resAdmin();
+ else if(tab==='sell'&&me.role==='reseller')resPanel();
  else if(tab==='mylic'){v.innerHTML=myLicHTML();loadMyLic()}
  else if(tab==='orders'&&me.role==='admin')v.innerHTML=adminOrdersHTML();
  else v.innerHTML=ordersHTML(false);
@@ -331,7 +333,7 @@ function usersHTML(){
  if(!users.length)return '<div class="empty">No registered users yet.</div>';
  const s=[...users].sort((a,b)=>(a.role===b.role?0:a.role==='admin'?-1:1)||String(a.email).localeCompare(String(b.email)));
  return `<div class="bar"><h2 style="font-size:26px">Registered users</h2><span class="sp"></span><span class="tag">${users.length} total</span></div>
- <div class="wrap"><table><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Change role</th><th>User ID</th><th>Delete</th></tr></thead><tbody>${s.map((u,n)=>`<tr style="--i:${Math.min(n,12)}"><td>${esc(u.name||'-')}</td><td>${esc(u.email)}</td><td><span class="role ${u.role==='admin'?'admin':''}">${esc(u.role||'customer')}</span></td><td>${u.id===me.uid?'<span style="color:var(--mu);font-size:13px">You</span>':`<select data-ur="${esc(u.id)}" aria-label="Role for ${esc(u.email)}" style="min-height:36px;width:auto"><option value="customer"${u.role!=='admin'?' selected':''}>customer</option><option value="admin"${u.role==='admin'?' selected':''}>admin</option></select>`}</td><td style="color:var(--mu);font-size:12px">${esc(u.id)}</td><td>${u.id===me.uid?'':`<button type="button" class="btn bad sm" data-ud="${esc(u.id)}" aria-label="Delete ${esc(u.email)}" title="Delete user"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6"/></svg></button>`}</td></tr>`).join('')}</tbody></table></div>`;
+ <div class="wrap"><table><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Change role</th><th>User ID</th><th>Delete</th></tr></thead><tbody>${s.map((u,n)=>`<tr style="--i:${Math.min(n,12)}"><td>${esc(u.name||'-')}</td><td>${esc(u.email)}</td><td><span class="role ${u.role==='admin'?'admin':''}">${esc(u.role||'customer')}</span></td><td>${u.id===me.uid?'<span style="color:var(--mu);font-size:13px">You</span>':`<select data-ur="${esc(u.id)}" aria-label="Role for ${esc(u.email)}" style="min-height:36px;width:auto"><option value="customer"${u.role!=='admin'&&u.role!=='reseller'?' selected':''}>customer</option><option value="reseller"${u.role==='reseller'?' selected':''}>reseller</option><option value="admin"${u.role==='admin'?' selected':''}>admin</option></select>`}</td><td style="color:var(--mu);font-size:12px">${esc(u.id)}</td><td>${u.id===me.uid?'':`<button type="button" class="btn bad sm" data-ud="${esc(u.id)}" aria-label="Delete ${esc(u.email)}" title="Delete user"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6"/></svg></button>`}</td></tr>`).join('')}</tbody></table></div>`;
 }
 let orderView='pending';
 const adminList=st=>orders.filter(o=>o.status===st&&!o.adminHidden).sort((a,b)=>(b.at||0)-(a.at||0));
@@ -380,7 +382,7 @@ function wire(){
  });
 }
 async function setRole(id,role){
- if(role!=='admin'&&role!=='customer')throw new Error('Invalid role');
+ if(!['admin','reseller','customer'].includes(role))throw new Error('Invalid role');
  if(id===me.uid)throw new Error('You cannot change your own role.');
  if(LIVE){await fs.collection('users').doc(id).update({role})}
  else{const a=ls.get('nx_users',[]);const u=a.find(x=>x.uid===id);if(u)u.role=role;ls.set('nx_users',a)}
@@ -1036,6 +1038,55 @@ $('#view').addEventListener('click',async e=>{
  document.addEventListener('visibilitychange',()=>{cancelAnimationFrame(raf);if(!document.hidden&&!still)frame()});
  size();frame();
 })();
+
+/* ---- resellers ---- */
+const rsTable=(h,rows,none)=>rows.length?`<div class="wrap"><table><thead><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`:`<div class="empty">${none}</div>`;
+const rsBtn=(a,id,t)=>`<button type="button" class="icon" data-r="${a}" data-id="${id}">${t}</button>`;
+function rsWire(fn){$('#view').querySelectorAll('[data-r]').forEach(b=>b.onclick=async()=>{try{await fn(b.dataset.r,+b.dataset.id,b)}catch(e){alert(e.message)}})}
+async function resAdmin(){
+ const v=$('#view');v.innerHTML='<div class="empty">Loading resellers…</div>';
+ let L;try{L=(await api('GET','/admin/resellers')).resellers}catch(e){v.innerHTML=`<div class="empty">${esc(e.message)}</div>`;return}
+ if(tab!=='res')return;
+ v.innerHTML=`<div class="bar"><h2 style="font-size:26px">Resellers</h2><span class="sp"></span><button type="button" class="btn sm" data-r="new">Add reseller</button></div>`+
+ rsTable(['Name','Credits','Keys','Status',''],L.map(r=>`<tr><td>${esc(r.name)}</td><td>${r.credits}</td><td>${r.keys}</td><td>${r.active?'Active':'Suspended'}</td><td>${rsBtn('edit',r.id,'Credits and access')}${rsBtn('toggle',r.id,r.active?'Suspend':'Activate')}${rsBtn('code',r.id,'New code')}${rsBtn('revoke-keys',r.id,'Revoke all keys')}${rsBtn('delete',r.id,'Delete')}</td></tr>`),'No resellers yet.');
+ const showCode=c=>prompt('Copy this access code and send it to the reseller. It is shown only once.',c);
+ rsWire(async(a,id)=>{
+  if(a==='new'){const name=prompt('Reseller name');if(!name)return;showCode((await api('POST','/admin/resellers',{name})).code)}
+  else if(a==='edit')return rsEdit(L.find(r=>r.id===id));
+  else{if(!confirm('Are you sure?'))return;const j=await api('POST','/admin/resellers/'+id+'/'+a,a==='delete'?{revoke:confirm('Also revoke their keys? OK = revoke, Cancel = keep them working.')}:{});if(j.code)showCode(j.code)}
+  resAdmin()});
+}
+function rsEdit(r){
+ dlg.className='';
+ dlg.innerHTML=`<h2>${esc(r.name)}</h2><label for="rsAdd">Add credits (negative removes). Balance: ${r.credits}</label><input id="rsAdd" type="number" step="1" value="0">
+ <p>Apps they can sell</p>${apps.map(a=>`<label style="display:block"><input type="checkbox" data-app="${a.id}" ${r.app_ids.includes(a.id)?'checked':''}> ${esc(a.name)}</label>`).join('')}
+ <p>Credits per key (leave blank to block a plan)</p>${plans.map(p=>`<label>${esc(p.name)}<input type="number" min="1" data-plan="${p.id}" value="${r.prices[p.id]||''}"></label>`).join('')||'<p>Create a plan in Licenses first.</p>'}
+ <div class="err" id="ferr" role="alert"></div><div class="row" style="margin-top:12px;justify-content:flex-end"><button class="btn ghost" id="x" type="button">Cancel</button><button class="btn" id="sv" type="button">Save</button></div>`;
+ dlg.showModal();$('#x').onclick=()=>dlg.close();
+ $('#sv').onclick=async()=>{const prices={};dlg.querySelectorAll('[data-plan]').forEach(i=>{if(i.value)prices[i.dataset.plan]=+i.value});
+  try{await api('POST','/admin/resellers/'+r.id+'/save',{add:+$('#rsAdd').value||0,prices,app_ids:[...dlg.querySelectorAll('[data-app]:checked')].map(i=>+i.dataset.app)});dlg.close();resAdmin()}catch(e){$('#ferr').textContent=e.message}};
+}
+async function rsApi(method,path,body){
+ const r=await fetch(apiCfg().url+'/api/v1/reseller'+path,{method,headers:{Authorization:'Bearer '+(localStorage.getItem('nx_rs_'+me.uid)||''),...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined});
+ const j=await r.json().catch(()=>({}));if(!r.ok||!j.ok){const e=new Error(j.message||('HTTP '+r.status));e.status=r.status;throw e}return j;
+}
+async function resPanel(){
+ const v=$('#view'),k='nx_rs_'+me.uid;let d,msg='';
+ if(localStorage.getItem(k)){v.innerHTML='<div class="empty">Loading…</div>';try{d=await rsApi('GET','/me')}catch(e){msg=e.message}}
+ if(tab!=='sell')return;
+ if(!d){v.innerHTML=`<div class="empty">${esc(msg||'Enter the access code your admin gave you.')}<input id="rsc" type="password" aria-label="Access code" style="margin:12px 0"><button type="button" class="btn" data-r="login">Open reseller panel</button></div>`;
+  return rsWire(()=>{localStorage.setItem(k,$('#rsc').value.trim());resPanel()})}
+ v.innerHTML=`<div class="bar"><h2 style="font-size:26px">${esc(d.name)}</h2><span class="tag">${d.credits} credits</span><span class="sp"></span><button type="button" class="btn ghost sm" data-r="out">Forget code</button></div>
+ <div class="row" style="margin-bottom:16px"><select id="rsa" aria-label="App">${d.apps.map(a=>`<option value="${a.id}">${esc(a.name)}</option>`).join('')}</select><select id="rsp" aria-label="Plan">${d.plans.map(p=>`<option value="${p.id}">${esc(p.name)} (${p.cost} credits)</option>`).join('')}</select><input id="rsn" placeholder="Customer note" aria-label="Customer note"><button type="button" class="btn" data-r="gen">Generate key</button></div>`+
+ rsTable(['Key','App','Plan','Status','Expires',''],d.keys.map(x=>`<tr><td class="mono">${esc(x.key)}<br>${esc(x.note||'')}</td><td>${esc(x.app)} v${esc(x.version)}</td><td>${esc(x.plan)}</td><td>${esc(x.status)}</td><td>${x.expires_at?new Date(x.expires_at*1000).toLocaleString():'-'}</td><td><button type="button" class="icon" data-r="cp" data-t="${esc(x.key)}">Copy</button>${rsBtn('reset-hwid',x.id,'Reset HWID')}${x.status==='revoked'?rsBtn('restore',x.id,'Restore'):rsBtn('revoke',x.id,'Revoke')}</td></tr>`),'No keys yet.')+
+ `<h3 style="margin:20px 0 8px">Credit history</h3>`+rsTable(['When','Change','Reason'],d.history.map(h=>`<tr><td>${new Date(h.at*1000).toLocaleString()}</td><td>${h.delta>0?'+':''}${h.delta}</td><td>${esc(h.reason)}</td></tr>`),'No history yet.');
+ rsWire(async(a,id,b)=>{
+  if(a==='cp')return copy(b.dataset.t);
+  if(a==='out'){localStorage.removeItem(k)}
+  else if(a==='gen'){b.disabled=true;try{await rsApi('POST','/generate',{app_id:+$('#rsa').value,plan_id:+$('#rsp').value,note:$('#rsn').value})}finally{b.disabled=false}}
+  else{if(!confirm('Are you sure?'))return;await rsApi('POST','/keys/'+id+'/'+a)}
+  resPanel()});
+}
 </script>
 </body>
 </html>
