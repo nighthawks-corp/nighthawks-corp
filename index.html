@@ -151,6 +151,14 @@ dialog.wide{width:min(640px,94vw)}
  .wrap td[data-label]:not([data-label=""])::before{content:attr(data-label);display:block;font-size:12px;color:var(--mu)}
  .wrap td button{min-height:40px}
 }
+
+@media(max-width:760px){
+ header{animation:none;backdrop-filter:none}
+ #burger{order:-1}
+ header nav{display:flex;position:fixed;top:0;bottom:0;left:0;width:min(280px,82vw);max-height:none;z-index:20;flex-wrap:nowrap;padding:20px 12px;background:var(--panel);border-right:1px solid var(--line);overflow-y:auto;transform:translateX(-105%);visibility:hidden;transition:transform .25s,visibility .25s}
+ header.open nav{transform:none;visibility:visible;box-shadow:0 0 0 100vmax #000a}
+ header nav button{flex:0 0 auto}
+}
 </style>
 </head>
 <body>
@@ -1115,6 +1123,9 @@ async function resPanel(){
 {const h=document.querySelector('header'),bg=document.getElementById('burger');
 const menu=o=>{h.classList.toggle('open',o);bg.setAttribute('aria-expanded',o)};
 bg.onclick=()=>menu(!h.classList.contains('open'));
+// tap outside the sidebar or press Escape to close it
+document.addEventListener('click',e=>{if(h.classList.contains('open')&&!bg.contains(e.target)&&(e.target.id==='nav'?false:!e.target.closest('#nav'))&&e.target.isConnected){e.preventDefault();e.stopPropagation();menu(false)}},true);
+document.addEventListener('keydown',e=>{if(e.key==='Escape')menu(false)});
 document.getElementById('nav').addEventListener('click',e=>{if(e.target.closest('button'))menu(false)});
 const view=document.getElementById('view');
 new MutationObserver(()=>view.querySelectorAll('.wrap table').forEach(t=>{const th=[...t.querySelectorAll('th')].map(x=>x.textContent);t.querySelectorAll('tbody tr').forEach(r=>[...r.cells].forEach((c,n)=>c.dataset.label=th[n]||''))})).observe(view,{childList:true,subtree:true});}
