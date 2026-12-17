@@ -129,6 +129,28 @@ dialog.wide{width:min(640px,94vw)}
 .desc li{position:relative;padding-left:22px;margin:3px 0}
 .desc .dl-bullet li::before{content:"•";position:absolute;left:6px;color:var(--b)}
 .desc .dl-check li::before{content:"✓";position:absolute;left:2px;color:var(--ok);font-weight:700}
+
+#burger{display:none}
+@media(max-width:760px){
+ header{padding:10px 14px;gap:8px}
+ header .brand{flex:1}
+ #burger{display:inline-flex;min-height:44px;align-items:center}
+ header nav{display:none;order:9;flex:0 0 100%;flex-direction:column;max-height:65vh;overflow-y:auto}
+ header.open nav{display:flex}
+ header nav button{text-align:left;width:100%}
+ .hero{padding:28px 16px}
+ .bar .sp{display:none}
+ .grid{grid-template-columns:1fr}
+ input,select,textarea{max-width:100%;font-size:16px}
+ .wrap{overflow:visible}
+ .wrap table,.wrap tbody,.wrap tr,.wrap td{display:block;width:100%}
+ .wrap table{background:none;border:0}
+ .wrap thead{display:none}
+ .wrap tr{background:var(--panel);border:1px solid var(--line);border-radius:12px;margin-bottom:12px;padding:8px 0}
+ .wrap td{border:0;padding:6px 14px;overflow-wrap:anywhere;white-space:normal!important}
+ .wrap td[data-label]:not([data-label=""])::before{content:attr(data-label);display:block;font-size:12px;color:var(--mu)}
+ .wrap td button{min-height:40px}
+}
 </style>
 </head>
 <body>
@@ -153,6 +175,7 @@ dialog.wide{width:min(640px,94vw)}
 <div id="app" class="hide">
  <header>
   <div class="brand">NIGHTHAWKS <span>CX</span></div>
+  <button type="button" id="burger" class="btn ghost sm" aria-controls="nav" aria-expanded="false">☰ Menu</button>
   <nav id="nav"></nav>
   <span class="role" id="role"></span>
   <button class="btn ghost sm" id="out" type="button">Logout</button>
@@ -1087,6 +1110,14 @@ async function resPanel(){
   else{if(!confirm('Are you sure?'))return;await rsApi('POST','/keys/'+id+'/'+a)}
   resPanel()});
 }
+
+/* ---- mobile menu and table labels ---- */
+{const h=document.querySelector('header'),bg=document.getElementById('burger');
+const menu=o=>{h.classList.toggle('open',o);bg.setAttribute('aria-expanded',o)};
+bg.onclick=()=>menu(!h.classList.contains('open'));
+document.getElementById('nav').addEventListener('click',e=>{if(e.target.closest('button'))menu(false)});
+const view=document.getElementById('view');
+new MutationObserver(()=>view.querySelectorAll('.wrap table').forEach(t=>{const th=[...t.querySelectorAll('th')].map(x=>x.textContent);t.querySelectorAll('tbody tr').forEach(r=>[...r.cells].forEach((c,n)=>c.dataset.label=th[n]||''))})).observe(view,{childList:true,subtree:true});}
 </script>
 </body>
 </html>
