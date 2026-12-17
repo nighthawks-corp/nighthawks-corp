@@ -294,10 +294,15 @@ function render(){
  else v.innerHTML=ordersHTML(false);
  wire();
 }
+let storeQ='';
+function storeList(){
+ const words=storeQ.toLowerCase().split(/\s+/).filter(Boolean);
+ const list=items.filter(i=>{if(i.cat!==cat)return false;const t=[i.title,i.desc,...(Array.isArray(i.descList)?i.descList.map(l=>l.v):[])].join(' ').toLowerCase();return words.every(w=>t.includes(w))});
+ return list.length?`<div class="grid">${list.map((i,n)=>card(i,n)).join('')}</div>`:`<div class="empty">${words.length?'No items match your search. Try another word or category.':'No items in this category yet.'+(me.role==='admin'?' Use "Add item" to publish one.':'')}</div>`;
+}
 function storeHTML(){
- const list=items.filter(i=>i.cat===cat);
  return `<div class="bar">${['PC','Mobile'].map(c=>`<button type="button" class="chip ${cat===c?'on':''}" data-c="${c}">${c}</button>`).join('')}<span class="sp"></span>${me.role==='admin'?'<button type="button" class="btn" id="add">+ Add item</button>':''}</div>`+
- (list.length?`<div class="grid">${list.map((i,n)=>card(i,n)).join('')}</div>`:`<div class="empty">No items in this category yet.${me.role==='admin'?' Use "Add item" to publish one.':''}</div>`);
+ `<input type="search" id="sq" value="${esc(storeQ)}" placeholder="Search ${cat} items" aria-label="Search store items" autocomplete="off" style="margin-bottom:20px"><div id="slist">${storeList()}</div>`;
 }
 function card(i,n=0){
  const sale=i.type==='sale';
@@ -350,6 +355,7 @@ function ordersHTML(adm){
    (o.status==='approved'&&it?`<a class="btn sm" style="display:inline-flex;align-items:center;text-decoration:none" href="${esc(dlLink(it.link))}" data-get="${esc(it.id)}" data-f="link" target="_blank" rel="noopener">Download</a>`:'')}</td></tr>`}).join('')}</tbody></table></div>`;
 }
 function wire(){
+ const sq=$('#sq');if(sq)sq.oninput=()=>{storeQ=sq.value;$('#slist').innerHTML=storeList();wire();};
  document.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{cat=b.dataset.c;render()});
  const q=(a,f)=>document.querySelectorAll(`[data-${a}]`).forEach(b=>b.onclick=()=>f(b.dataset[a]));
  q('b',buyDlg);q('ft',trialDlg);q('e',id=>itemDlg(items.find(i=>i.id===id)));
@@ -701,9 +707,9 @@ function licHTML(){
  if(v2Err)return `<div class="empty">${esc(v2Err)}<div style="margin-top:16px">${cfgBtn}</div></div>`;
  const L=licenses;
  return `<div class="bar"><h2 style="font-size:26px">Nighthawks licenses</h2><span class="tag">${L.length} keys</span><span class="sp"></span>
-  ${cfgBtn}<button type="button" class="btn ghost sm" data-act="integ">Integration</button><button type="button" class="btn ghost sm" data-act="test">Test key</button><button type="button" class="btn ghost sm" data-act="plan">+ Subscription</button><button type="button" class="btn" data-act="gen">+ Generate keys</button></div>
+  ${L.some(l=>l.status==='expired')?`<button type="button" class="btn bad sm" data-act="lexp">Delete expired (${L.filter(l=>l.status==='expired').length})</button>`:''}${cfgBtn}<button type="button" class="btn ghost sm" data-act="integ">Integration</button><button type="button" class="btn ghost sm" data-act="test">Test key</button><button type="button" class="btn ghost sm" data-act="plan">+ Subscription</button><button type="button" class="btn" data-act="gen">+ Generate keys</button></div>
   <div class="row" style="margin-bottom:16px">${plans.length?plans.map(p=>`<span class="tag">${esc(p.name)} · ${esc(fmtDur(p.value,p.unit))} <button type="button" class="icon bad" style="min-height:20px;padding:0 4px" data-act="plandel" data-id="${esc(p.id)}" aria-label="Delete subscription ${esc(p.name)}">✕</button></span>`).join(' '):'<span style="color:var(--mu);font-size:14px">No subscriptions yet. Use “+ Subscription” to create daily, weekly, monthly or any plan you want.</span>'}</div>
-  ${L.length?`<div class="wrap"><table><thead><tr><th>Key</th><th>App</th><th>Subscription</th><th>Device lock</th><th>Status</th><th>Expires</th><th></th></tr></thead><tbody>${L.map((l,n)=>`<tr style="--i:${Math.min(n,12)}"><td class="mono">${esc(l.key)}${l.note?`<div style="color:var(--mu);font-size:12px;font-family:var(--bd)">${esc(l.note)}</div>`:''}</td><td>${esc(l.app||'—')}${l.version?` <span class="tag">v${esc(l.version)}</span>`:''}</td><td>${esc(l.plan)}<div style="color:var(--mu);font-size:12px">${esc(fmtDur(l.duration.value,l.duration.unit))}</div></td><td>${l.hwid_mode==='hwid'?'HWID locked':'Open'}${l.hwid_mode==='hwid'?`<div class="mono" style="color:var(--mu);font-size:11px;word-break:break-all">${esc(l.hwid||'not bound yet')}</div>`:''}</td><td><span class="st ${esc(l.status)}">${esc(l.status)}</span></td><td>${l.status==='unused'?'starts on first use':l.expires_at?esc(fmtDate(l.expires_at)):'never'}</td><td style="white-space:nowrap"><button type="button" class="icon" data-act="copy" data-t="${esc(l.key)}">Copy</button><button type="button" class="icon" data-act="lcode" data-t="${esc(l.key)}">Code</button>${l.hwid_mode==='hwid'&&l.hwid?`<button type="button" class="icon" data-act="lhw" data-id="${esc(l.id)}">Reset HWID</button>`:''}<button type="button" class="icon" data-act="lrev" data-id="${esc(l.id)}" data-st="${esc(l.status)}">${l.status==='revoked'?'Restore':'Revoke'}</button><button type="button" class="icon bad" data-act="ldel" data-id="${esc(l.id)}" aria-label="Delete key">Delete</button></td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">No keys yet. Click “Generate keys”.</div>'}`;
+  ${L.length?`<div class="wrap"><table><thead><tr><th>Key</th><th>App</th><th>Subscription</th><th>Device lock</th><th>Status</th><th>Expires</th><th></th></tr></thead><tbody>${L.map((l,n)=>`<tr style="--i:${Math.min(n,12)}"><td class="mono">${esc(l.key)}${l.note?`<div style="color:var(--mu);font-size:12px;font-family:var(--bd)">${esc(l.note)}</div>`:''}</td><td>${esc(l.app||'—')}${l.version?` <span class="tag">v${esc(l.version)}</span>`:''}</td><td>${esc(l.plan)}<div style="color:var(--mu);font-size:12px">${esc(fmtDur(l.duration.value,l.duration.unit))}</div></td><td>${l.hwid_mode==='hwid'?'HWID locked':'Open'}${l.hwid_mode==='hwid'?`<div class="mono" style="color:var(--mu);font-size:11px;word-break:break-all">${esc(l.hwid||'not bound yet')}</div>`:''}</td><td><span class="st ${esc(l.status)}">${esc(l.status)}</span></td><td>${l.status==='unused'?'starts on first use':l.expires_at?esc(fmtDate(l.expires_at)):'never'}</td><td style="white-space:nowrap"><button type="button" class="icon" data-act="copy" data-t="${esc(l.key)}">Copy</button><button type="button" class="icon" data-act="lcode" data-t="${esc(l.key)}">Code</button>${newerVersions(l).length?`<button type="button" class="icon" data-act="lup" data-id="${esc(l.id)}">Upgrade version</button>`:''}${l.hwid_mode==='hwid'&&l.hwid?`<button type="button" class="icon" data-act="lhw" data-id="${esc(l.id)}">Reset HWID</button>`:''}<button type="button" class="icon" data-act="lrev" data-id="${esc(l.id)}" data-st="${esc(l.status)}">${l.status==='revoked'?'Restore':'Revoke'}</button><button type="button" class="icon bad" data-act="ldel" data-id="${esc(l.id)}" aria-label="Delete key">Delete</button></td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">No keys yet. Click “Generate keys”.</div>'}`;
 }
 function appsHTML(){
  if(v2Err)return `<div class="empty">${esc(v2Err)}<div style="margin-top:16px">${cfgBtn}</div></div>`;
@@ -738,6 +744,8 @@ $('#view').addEventListener('click',async e=>{
   if(a==='lhw'){if(confirm('Reset the bound HWID for this key?')){await api('POST','/admin/licenses/'+id+'/reset-hwid');refresh()}return}
   if(a==='lrev'){await api('POST','/admin/licenses/'+id+(b.dataset.st==='revoked'?'/restore':'/revoke'));refresh();return}
   if(a==='ldel'){if(confirm('Delete this key permanently?')){await api('DELETE','/admin/licenses/'+id);refresh()}return}
+  if(a==='lexp'){if(confirm('Permanently delete all expired keys?')){const r=await api('DELETE','/admin/licenses/expired');toast('Deleted '+r.deleted+' expired key'+(r.deleted===1?'':'s'),'ok');refresh()}return}
+  if(a==='lup')return upDlg(+id);
   if(a==='appsel'){appSel=+id;verSel='';await loadFields();render();return}
   if(a==='appnew')return appDlg();
   if(a==='vrel')return verDlg();
@@ -838,6 +846,22 @@ function appDlg(){
  $('#sv').onclick=async()=>{const name=$('#a1').value.trim(),version=$('#a2').value.trim();
   if(!name){$('#ferr').textContent='Enter an app name.';return}
   try{const r=await api('POST','/admin/apps',{name,version});appSel=r.app.id;verSel=r.app.current_version;dlg.close();refresh()}catch(e){$('#ferr').textContent=e.message}};
+}
+function newerVersions(l){
+ const ap=apps.find(x=>x.id===l.app_id);if(!ap)return [];
+ const all=ap.versions.map(v=>v.version);return all.slice(all.indexOf(l.version)+1);
+}
+function upDlg(id){
+ const l=licenses.find(x=>x.id===id);if(!l)return;
+ const list=newerVersions(l).reverse();
+ dlg.className='';
+ dlg.innerHTML=`<h2>Upgrade key version</h2><p style="color:var(--mu);margin:4px 0"><span class="mono">${esc(l.key)}</span><br>${esc(l.app)}, currently ${l.version?'v'+esc(l.version):'no version'}. Expiry and device lock stay the same.</p>
+ <label for="uv">New version</label><select id="uv">${list.map(v=>`<option value="${esc(v)}">v${esc(v)}</option>`).join('')}</select>
+ <div class="err" id="ferr" role="alert"></div>
+ <div class="row" style="margin-top:12px;justify-content:flex-end"><button class="btn ghost" id="x" type="button">Cancel</button><button class="btn" id="sv" type="button">Upgrade</button></div>`;
+ dlg.showModal();$('#x').onclick=()=>dlg.close();
+ $('#sv').onclick=async()=>{const version=$('#uv').value;
+  try{await api('POST','/admin/licenses/'+id+'/upgrade',{version});dlg.close();toast('Key upgraded to v'+version,'ok');refresh()}catch(e){$('#ferr').textContent=e.message}};
 }
 function verDlg(){
  const ap=apps.find(x=>x.id===appSel);if(!ap)return;
@@ -948,7 +972,7 @@ function myLicHTML(){
  <div class="row" style="align-items:flex-end"><div style="flex:1;min-width:220px"><label for="mk" style="margin-top:0">Add a license key</label><input id="mk" class="mono" placeholder="NH-XXXX-XXXX-XXXX-XXXX" autocomplete="off"></div><button type="button" class="btn" data-act="mk-add">Add key</button></div>
  <div class="err" id="mkerr" role="alert"></div>
  <div class="note" style="margin:0 0 14px">Keys are remembered in this browser for your account. Removing one here does not delete the license. Get a key from an approved order or from our Discord.</div>
- ${keys.length?`<div class="wrap"><table><thead><tr><th>Key</th><th>App</th><th>Subscription</th><th>Device lock</th><th>Status</th><th>Time</th><th></th></tr></thead><tbody>${keys.map((k,n)=>{const i=myLic[k];return `<tr style="--i:${Math.min(n,12)}"><td class="mono">${esc(k)}</td>${i&&i.ok?`<td>${esc(i.app||'—')}${i.version?` <span class="tag">v${esc(i.version)}</span>`:''}</td><td>${esc(i.plan)}<div style="color:var(--mu);font-size:12px">${esc(fmtDur(i.duration.value,i.duration.unit))}</div></td><td>${i.hwid_mode==='hwid'?'HWID locked'+(i.hwid_bound?' (device bound)':''):'Open'}</td><td><span class="st ${esc(i.status)}">${esc(i.status)}</span></td><td>${esc(timeLeft(i))}</td>`:`<td colspan="5" style="color:var(--mu)">${i?esc(i.message||'Not found'):'Loading…'}</td>`}<td><button type="button" class="icon bad" data-act="mk-del" data-t="${esc(k)}" aria-label="Remove key from my list">Remove</button></td></tr>`}).join('')}</tbody></table></div>`:'<div class="empty">No licenses added yet.</div>'}
+ ${keys.length?`<div class="wrap"><table><thead><tr><th>Key</th><th>App</th><th>Subscription</th><th>Device lock</th><th>Status</th><th>Time</th><th></th></tr></thead><tbody>${keys.map((k,n)=>{const i=myLic[k];return `<tr style="--i:${Math.min(n,12)}"><td class="mono" style="white-space:nowrap">${esc(k)} <button type="button" class="icon" data-act="mk-copy" data-t="${esc(k)}" aria-label="Copy license key">Copy</button></td>${i&&i.ok?`<td>${esc(i.app||'—')}${i.version?` <span class="tag">v${esc(i.version)}</span>`:''}</td><td>${esc(i.plan)}<div style="color:var(--mu);font-size:12px">${esc(fmtDur(i.duration.value,i.duration.unit))}</div></td><td>${i.hwid_mode==='hwid'?'HWID locked'+(i.hwid_bound?' (device bound)':''):'Open'}</td><td><span class="st ${esc(i.status)}">${esc(i.status)}</span></td><td>${esc(timeLeft(i))}</td>`:`<td colspan="5" style="color:var(--mu)">${i?esc(i.message||'Not found'):'Loading…'}</td>`}<td><button type="button" class="icon bad" data-act="mk-del" data-t="${esc(k)}" aria-label="Remove key from my list">Remove</button></td></tr>`}).join('')}</tbody></table></div>`:'<div class="empty">No licenses added yet.</div>'}
  <h3 style="font-size:22px;margin:24px 0 8px">Available subscriptions</h3>
  ${myLicErr?`<div class="note">${esc(myLicErr)}</div>`:pubPlans.length?`<div class="row">${pubPlans.map(p=>`<span class="tag">${esc(p.name)} · ${esc(fmtDur(p.value,p.unit))}</span>`).join(' ')}</div><div class="note" style="margin-top:10px">Want one of these? Order a product from the Store or ask in our Discord.</div>`:'<div style="color:var(--mu);font-size:14px">None listed yet.</div>'}`;
 }
@@ -959,7 +983,8 @@ async function loadMyLic(){
 }
 $('#view').addEventListener('click',async e=>{
  const b=e.target.closest('[data-act]');if(!b||!me||tab!=='mylic')return;
- const a=b.dataset.act;if(a!=='mk-add'&&a!=='mk-del')return;
+ const a=b.dataset.act;if(a==='mk-copy')return copy(b.dataset.t);
+ if(a!=='mk-add'&&a!=='mk-del')return;
  const er=$('#mkerr');
  if(a==='mk-del'){ls.set('nx_keys_'+me.uid,myKeys().filter(k=>k!==b.dataset.t));$('#view').innerHTML=myLicHTML();return}
  const key=$('#mk').value.trim().toUpperCase();er.textContent='';
