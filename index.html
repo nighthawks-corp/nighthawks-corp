@@ -848,8 +848,10 @@ function appDlg(){
   try{const r=await api('POST','/admin/apps',{name,version});appSel=r.app.id;verSel=r.app.current_version;dlg.close();refresh()}catch(e){$('#ferr').textContent=e.message}};
 }
 function newerVersions(l){
- const ap=apps.find(x=>x.id===l.app_id);if(!ap)return [];
- const all=ap.versions.map(v=>v.version);return all.slice(all.indexOf(l.version)+1);
+ const linked=apps.find(x=>x.id===l.app_id),ap=linked||apps.find(x=>x.name===l.app);if(!ap)return [];
+ const all=ap.versions.map(v=>v.version),i=all.indexOf(l.version);
+ // a key that lost its app link may also pick its own version, which reconnects it
+ return all.slice(linked?i+1:Math.max(i,0));
 }
 function upDlg(id){
  const l=licenses.find(x=>x.id===id);if(!l)return;
