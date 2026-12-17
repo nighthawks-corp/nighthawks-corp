@@ -216,7 +216,7 @@ let plans=[],apps=[],fields=[],licenses=[],v2Err='',appSel='',verSel='',fieldsEd
 
 /* ---- data layer: Firestore when configured, localStorage demo otherwise ---- */
 let auth,fs;
-const ls={get:(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set:(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){alert('Storage full. Use a smaller banner.')}}};
+const ls={get:(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set:(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){tell('Storage full. Use a smaller banner.')}}};
 const uid=()=>Math.random().toString(36).slice(2,10);
 if(LIVE){firebase.initializeApp(FB);auth=firebase.auth();fs=firebase.firestore()}
 else{
@@ -392,24 +392,24 @@ function wire(){
  document.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{cat=b.dataset.c;render()});
  const q=(a,f)=>document.querySelectorAll(`[data-${a}]`).forEach(b=>b.onclick=()=>f(b.dataset[a]));
  q('b',buyDlg);q('ft',trialDlg);q('e',id=>itemDlg(items.find(i=>i.id===id)));
- q('d',async id=>{if(confirm('Delete this item?')){await DB.del('items',id);refresh()}});
+ q('d',async id=>{if(await ask('Delete this item?')){await DB.del('items',id);refresh()}});
  q('a',id=>setOrder(id,'approved'));q('r',id=>setOrder(id,'rejected'));
  const a=$('#add');if(a)a.onclick=()=>itemDlg();
  q('of',k=>{orderView=k;render()});
- q('od',async id=>{const o=orders.find(x=>x.id===id);if(!o||!confirm('Delete this order from your history?'))return;
-  try{await removeOrder(o)}catch(e){alert('Could not delete: '+e.message)}refresh()});
- q('oc',async st=>{const l=adminList(st);if(!confirm('Delete all '+l.length+' '+st+' orders from your history?'))return;
-  try{for(const o of l)await removeOrder(o)}catch(e){alert('Could not delete: '+e.message)}refresh()});
+ q('od',async id=>{const o=orders.find(x=>x.id===id);if(!o||!await ask('Delete this order from your history?'))return;
+  try{await removeOrder(o)}catch(e){tell('Could not delete: '+e.message)}refresh()});
+ q('oc',async st=>{const l=adminList(st);if(!await ask('Delete all '+l.length+' '+st+' orders from your history?'))return;
+  try{for(const o of l)await removeOrder(o)}catch(e){tell('Could not delete: '+e.message)}refresh()});
  document.querySelectorAll('[data-ud]').forEach(b=>b.onclick=async()=>{
   const u=users.find(x=>x.id===b.dataset.ud);if(!u)return;
-  if(!confirm('Delete user '+(u.email||u.id)+'?\n\nThey will lose access to the site. This cannot be undone.'))return;
-  try{await deleteUser(u.id);refresh()}catch(e){alert('Could not delete user: '+e.message)}
+  if(!await ask('Delete user '+(u.email||u.id)+'?\n\nThey will lose access to the site. This cannot be undone.'))return;
+  try{await deleteUser(u.id);refresh()}catch(e){tell('Could not delete user: '+e.message)}
  });
  document.querySelectorAll('[data-ur]').forEach(s=>s.onchange=async()=>{
   const u=users.find(x=>x.id===s.dataset.ur),nr=s.value;
   if(!u||nr===u.role)return;
-  if(!confirm('Change '+(u.email||'this user')+' from '+u.role+' to '+nr+'?')){s.value=u.role;return}
-  try{await setRole(u.id,nr);refresh()}catch(e){alert('Could not change role: '+e.message);s.value=u.role}
+  if(!await ask('Change '+(u.email||'this user')+' from '+u.role+' to '+nr+'?')){s.value=u.role;return}
+  try{await setRole(u.id,nr);refresh()}catch(e){tell('Could not change role: '+e.message);s.value=u.role}
  });
 }
 async function setRole(id,role){
@@ -547,7 +547,7 @@ function toast(msg,kind){
  const t=document.createElement('div');t.className='toast '+(kind||'');t.textContent=msg;box.appendChild(t);
  const kill=()=>{t.classList.add('out');setTimeout(()=>t.remove(),300)};t.onclick=kill;setTimeout(kill,6000);
 }
-async function copy(t){try{await navigator.clipboard.writeText(t);toast('Copied to clipboard','ok')}catch(e){prompt('Copy this:',t)}}
+async function copy(t){try{await navigator.clipboard.writeText(t);toast('Copied to clipboard','ok')}catch(e){askText('Copy this:',t)}}
 
 /* approved-order flag + toast (customers) */
 function checkApproved(){
@@ -760,7 +760,7 @@ function appsHTML(){
 }
 
 /* ---- click handling (delegated, survives re-render) ---- */
-$('#view').addEventListener('change',async e=>{if(e.target.id==='vsel'){verSel=e.target.value;try{await loadFields();render()}catch(x){alert(x.message)}}});
+$('#view').addEventListener('change',async e=>{if(e.target.id==='vsel'){verSel=e.target.value;try{await loadFields();render()}catch(x){tell(x.message)}}});
 $('#view').addEventListener('click',async e=>{
  const b=e.target.closest('[data-act]');if(!b||!me||me.role!=='admin')return;
  const a=b.dataset.act,id=b.dataset.id;
@@ -773,23 +773,23 @@ $('#view').addEventListener('click',async e=>{
   if(a==='gen')return genDlg();
   if(a==='plan')return planDlg();
   if(a==='test')return testDlg();
-  if(a==='plandel'){if(confirm('Delete this subscription? Existing keys keep their duration.')){await api('DELETE','/admin/plans/'+id);refresh()}return}
-  if(a==='lhw'){if(confirm('Reset the bound HWID for this key?')){await api('POST','/admin/licenses/'+id+'/reset-hwid');refresh()}return}
+  if(a==='plandel'){if(await ask('Delete this subscription? Existing keys keep their duration.')){await api('DELETE','/admin/plans/'+id);refresh()}return}
+  if(a==='lhw'){if(await ask('Reset the bound HWID for this key?')){await api('POST','/admin/licenses/'+id+'/reset-hwid');refresh()}return}
   if(a==='lrev'){await api('POST','/admin/licenses/'+id+(b.dataset.st==='revoked'?'/restore':'/revoke'));refresh();return}
-  if(a==='ldel'){if(confirm('Delete this key permanently?')){await api('DELETE','/admin/licenses/'+id);refresh()}return}
-  if(a==='lexp'){if(confirm('Permanently delete all expired keys?')){const r=await api('DELETE','/admin/licenses/expired');toast('Deleted '+r.deleted+' expired key'+(r.deleted===1?'':'s'),'ok');refresh()}return}
+  if(a==='ldel'){if(await ask('Delete this key permanently?')){await api('DELETE','/admin/licenses/'+id);refresh()}return}
+  if(a==='lexp'){if(await ask('Permanently delete all expired keys?')){const r=await api('DELETE','/admin/licenses/expired');toast('Deleted '+r.deleted+' expired key'+(r.deleted===1?'':'s'),'ok');refresh()}return}
   if(a==='lup')return upDlg(+id);
   if(a==='appsel'){appSel=+id;verSel='';await loadFields();render();return}
   if(a==='appnew')return appDlg();
   if(a==='vrel')return verDlg();
-  if(a==='appdel'){const ap=apps.find(x=>x.id===+id);if(ap&&confirm('Delete "'+ap.name+'" and ALL its versions and fields? Existing keys stay.')){await api('DELETE','/admin/apps/'+id);appSel='';verSel='';refresh()}return}
+  if(a==='appdel'){const ap=apps.find(x=>x.id===+id);if(ap&&await ask('Delete "'+ap.name+'" and ALL its versions and fields? Existing keys stay.')){await api('DELETE','/admin/apps/'+id);appSel='';verSel='';refresh()}return}
   if(a==='fadd'){
    const ap=apps.find(x=>x.id===appSel),n=$('#fn').value.trim(),v=$('#fv').value.trim(),er=$('#ferr2');
    if(!/^[A-Za-z0-9_-]+$/.test(n)){er.textContent='Field name: letters, numbers, _ and - only.';return}
    if(!v){er.textContent='Enter a value.';return}
    await api('PUT','/admin/apps/'+ap.id+'/fields/'+encodeURIComponent(n),{value:v,public:$('#fp').checked});refresh();return}
-  if(a==='fdel'){if(confirm('Remove this field?')){await api('DELETE','/admin/apps/'+appSel+'/fields/'+encodeURIComponent(id));refresh()}return}
- }catch(x){alert(x.message)}
+  if(a==='fdel'){if(await ask('Remove this field?')){await api('DELETE','/admin/apps/'+appSel+'/fields/'+encodeURIComponent(id));refresh()}return}
+ }catch(x){tell(x.message)}
 });
 
 /* ---- dialogs ---- */
@@ -824,8 +824,8 @@ function planDlg(){
   if(!name){$('#ferr').textContent='Enter a name.';return}
   try{await api('POST','/admin/plans',{name,value,unit});dlg.close();refresh()}catch(e){$('#ferr').textContent=e.message}};
 }
-function genDlg(){
- if(!apps.length&&!confirm('No app created yet. Generate keys without an app?'))return;
+async function genDlg(){
+ if(!apps.length&&!await ask('No app created yet. Generate keys without an app?'))return;
  dlg.className='';
  dlg.innerHTML=`<h2>Generate license keys</h2>
  <label for="g1">App</label><select id="g1">${apps.length?apps.map(a=>`<option value="${esc(a.id)}">${esc(a.name)}</option>`).join(''):'<option value="">No app created yet</option>'}</select>
@@ -963,7 +963,7 @@ $('#view').addEventListener('change',async e=>{
  else if(t.id==='dn2')b={notify_price_change:t.checked};
  else if(t.dataset&&t.dataset.rt){const k=t.dataset.rt;b={['route_'+k]:[...document.querySelectorAll('[data-rt="'+k+'"]:checked')].map(x=>+x.value)}}
  else return;
- try{dc=await api('PUT','/admin/discord',b);toast('Saved','ok')}catch(x){alert(x.message);refresh()}
+ try{dc=await api('PUT','/admin/discord',b);toast('Saved','ok')}catch(x){tell(x.message);refresh()}
 });
 $('#view').addEventListener('click',async e=>{
  const b=e.target.closest('[data-act]');if(!b||!me||me.role!=='admin')return;
@@ -973,13 +973,13 @@ $('#view').addEventListener('click',async e=>{
   if(a==='chedit')return chDlg(id);
   if(a==='chadd'){const name=$('#cn').value.trim(),url=$('#cw').value.trim();if(!name||!url){er.textContent='Enter a channel name and its webhook URL.';return}dc=await api('POST','/admin/discord/channels',{name,webhook_url:url});toast('Channel added','ok');render();return}
   if(a==='chtest'){await api('POST','/admin/discord/channels/'+id+'/test');toast('Test message sent','ok');return}
-  if(a==='chdel'){if(confirm('Remove this channel? Automatic posts to it will stop.')){dc=await api('DELETE','/admin/discord/channels/'+id);render()}return}
+  if(a==='chdel'){if(await ask('Remove this channel? Automatic posts to it will stop.')){dc=await api('DELETE','/admin/discord/channels/'+id);render()}return}
   if(a==='dsend'){
    const ids=[...document.querySelectorAll('[data-sc]:checked')].map(x=>+x.value),content=$('#dm').value.trim(),title=$('#dt').value.trim();
    if(!ids.length){er.textContent='Pick at least one channel to send to.';return}
    if(!content&&!title){er.textContent='Write a message first.';return}
    b.disabled=true;try{const r=await api('POST','/admin/discord/send',{channel_ids:ids,content,title,allow_mentions:$('#dp').checked});toast('📣 Sent to '+r.sent+' channel'+(r.sent>1?'s':''),'ok');$('#dm').value='';$('#dt').value=''}finally{b.disabled=false}return}
- }catch(x){if(er)er.textContent=x.message;else alert(x.message)}
+ }catch(x){if(er)er.textContent=x.message;else tell(x.message)}
 });
 
 
@@ -1073,18 +1073,18 @@ $('#view').addEventListener('click',async e=>{
 /* ---- resellers ---- */
 const rsTable=(h,rows,none)=>rows.length?`<div class="wrap"><table><thead><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`:`<div class="empty">${none}</div>`;
 const rsBtn=(a,id,t)=>`<button type="button" class="icon" data-r="${a}" data-id="${id}">${t}</button>`;
-function rsWire(fn){$('#view').querySelectorAll('[data-r]').forEach(b=>b.onclick=async()=>{try{await fn(b.dataset.r,+b.dataset.id,b)}catch(e){alert(e.message)}})}
+function rsWire(fn){$('#view').querySelectorAll('[data-r]').forEach(b=>b.onclick=async()=>{try{await fn(b.dataset.r,+b.dataset.id,b)}catch(e){tell(e.message)}})}
 async function resAdmin(){
  const v=$('#view');v.innerHTML='<div class="empty">Loading resellers…</div>';
  let L;try{L=(await api('GET','/admin/resellers')).resellers}catch(e){v.innerHTML=`<div class="empty">${esc(e.message)}</div>`;return}
  if(tab!=='res')return;
  v.innerHTML=`<div class="bar"><h2 style="font-size:26px">Resellers</h2><span class="sp"></span><button type="button" class="btn sm" data-r="new">Add reseller</button></div>`+
  rsTable(['Name','Credits','Keys','Status',''],L.map(r=>`<tr><td>${esc(r.name)}</td><td>${r.credits}</td><td>${r.keys}</td><td>${r.active?'Active':'Suspended'}</td><td>${rsBtn('edit',r.id,'Credits and access')}${rsBtn('toggle',r.id,r.active?'Suspend':'Activate')}${rsBtn('code',r.id,'New code')}${rsBtn('revoke-keys',r.id,'Revoke all keys')}${rsBtn('delete',r.id,'Delete')}</td></tr>`),'No resellers yet.');
- const showCode=c=>prompt('Copy this access code and send it to the reseller. It is shown only once.',c);
+ const showCode=c=>askText('Copy this access code and send it to the reseller. It is shown only once.',c);
  rsWire(async(a,id)=>{
-  if(a==='new'){const name=prompt('Reseller name');if(!name)return;showCode((await api('POST','/admin/resellers',{name})).code)}
+  if(a==='new'){const name=await askText('Reseller name');if(!name)return;await showCode((await api('POST','/admin/resellers',{name})).code)}
   else if(a==='edit')return rsEdit(L.find(r=>r.id===id));
-  else{if(!confirm('Are you sure?'))return;const j=await api('POST','/admin/resellers/'+id+'/'+a,a==='delete'?{revoke:confirm('Also revoke their keys? OK = revoke, Cancel = keep them working.')}:{});if(j.code)showCode(j.code)}
+  else{if(!await ask('Are you sure?'))return;const j=await api('POST','/admin/resellers/'+id+'/'+a,a==='delete'?{revoke:await ask('Also revoke their keys?','Revoke keys','Keep them working')}:{});if(j.code)await showCode(j.code)}
   resAdmin()});
 }
 function rsEdit(r){
@@ -1115,7 +1115,7 @@ async function resPanel(){
   if(a==='cp')return copy(b.dataset.t);
   if(a==='out'){localStorage.removeItem(k)}
   else if(a==='gen'){b.disabled=true;try{await rsApi('POST','/generate',{app_id:+$('#rsa').value,plan_id:+$('#rsp').value,note:$('#rsn').value})}finally{b.disabled=false}}
-  else{if(!confirm('Are you sure?'))return;await rsApi('POST','/keys/'+id+'/'+a)}
+  else{if(!await ask('Are you sure?'))return;await rsApi('POST','/keys/'+id+'/'+a)}
   resPanel()});
 }
 
@@ -1129,6 +1129,20 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')menu(false)});
 document.getElementById('nav').addEventListener('click',e=>{if(e.target.closest('button'))menu(false)});
 const view=document.getElementById('view');
 new MutationObserver(()=>view.querySelectorAll('.wrap table').forEach(t=>{const th=[...t.querySelectorAll('th')].map(x=>x.textContent);t.querySelectorAll('tbody tr').forEach(r=>[...r.cells].forEach((c,n)=>c.dataset.label=th[n]||''))})).observe(view,{childList:true,subtree:true});}
+
+/* ---- styled popups instead of browser alerts ---- */
+function popup(msg,ok,no,value){return new Promise(done=>{
+ const d=document.createElement('dialog'),input=value!==undefined;
+ d.innerHTML=`<form method="dialog"><p style="white-space:pre-line;margin:0 0 14px;overflow-wrap:anywhere"></p>${input?'<input aria-label="Value" autocomplete="off">':''}<div class="row" style="justify-content:flex-end;margin-top:16px">${no?'<button class="btn ghost" value="no"></button>':''}<button class="btn" value="ok"></button></div></form>`;
+ d.querySelector('p').textContent=msg;
+ const i=d.querySelector('input'),b=d.querySelector('[value=ok]');b.textContent=ok;
+ if(no){const n=d.querySelector('[value=no]');n.textContent=no;n.type='button';n.onclick=()=>d.close('no')}
+ if(i)i.value=value;
+ d.onclose=()=>{const yes=d.returnValue==='ok';d.remove();done(input?(yes?i.value.trim():null):yes)};
+ document.body.appendChild(d);d.showModal();(i||d.querySelector('button')).focus();if(i)i.select();});}
+function ask(msg,ok='Confirm',no='Cancel'){return popup(msg,ok,no)}
+function tell(msg){return popup(msg,'OK','')}
+function askText(msg,value=''){return popup(msg,'OK','Cancel',value)}
 </script>
 </body>
 </html>
