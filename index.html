@@ -159,6 +159,13 @@ dialog.wide{width:min(640px,94vw)}
  header.open nav{transform:none;visibility:visible;box-shadow:0 0 0 100vmax #000a}
  header nav button{flex:0 0 auto}
 }
+
+.pick,.planrow{display:flex;align-items:center;gap:10px}
+.pick{min-height:40px;cursor:pointer;margin:0}
+.pick input,.seg input{width:18px;height:18px;flex:0 0 auto;margin:0;padding:0;accent-color:#e11d2e}
+.planrow{flex-wrap:wrap}.planrow .pick{flex:1;min-width:120px}.planrow input[type=number]{width:90px}.planrow .hint{min-width:70px}
+.seg{display:flex;flex-wrap:wrap;gap:16px;margin-bottom:8px}.seg label{display:flex;align-items:center;gap:6px;margin:0}
+.hint{font-size:13px;color:var(--mu);margin:4px 0}
 </style>
 </head>
 <body>
@@ -1080,7 +1087,7 @@ async function resAdmin(){
  if(tab!=='res')return;
  v.innerHTML=`<div class="bar"><h2 style="font-size:26px">Resellers</h2><span class="sp"></span><button type="button" class="btn sm" data-r="new">Add reseller</button></div>`+
  rsTable(['Name','Credits','Keys','Status',''],L.map(r=>`<tr><td>${esc(r.name)}</td><td>${r.credits}</td><td>${r.keys}</td><td>${r.active?'Active':'Suspended'}</td><td>${rsBtn('edit',r.id,'Credits and access')}${rsBtn('toggle',r.id,r.active?'Suspend':'Activate')}${rsBtn('code',r.id,'New code')}${rsBtn('revoke-keys',r.id,'Revoke all keys')}${rsBtn('delete',r.id,'Delete')}</td></tr>`),'No resellers yet.');
- const showCode=c=>askText('Copy this access code and send it to the reseller. It is shown only once.',c);
+ const showCode=codeBox;
  rsWire(async(a,id)=>{
   if(a==='new'){const name=await askText('Reseller name');if(!name)return;await showCode((await api('POST','/admin/resellers',{name})).code)}
   else if(a==='edit')return rsEdit(L.find(r=>r.id===id));
@@ -1089,13 +1096,39 @@ async function resAdmin(){
 }
 function rsEdit(r){
  dlg.className='';
- dlg.innerHTML=`<h2>${esc(r.name)}</h2><label for="rsAdd">Add credits (negative removes). Balance: ${r.credits}</label><input id="rsAdd" type="number" step="1" value="0">
- <p>Apps they can sell</p>${apps.map(a=>`<label style="display:block"><input type="checkbox" data-app="${a.id}" ${r.app_ids.includes(a.id)?'checked':''}> ${esc(a.name)}</label>`).join('')}
- <p>Credits per key (leave blank to block a plan)</p>${plans.map(p=>`<label>${esc(p.name)}<input type="number" min="1" data-plan="${p.id}" value="${r.prices[p.id]||''}"></label>`).join('')||'<p>Create a plan in Licenses first.</p>'}
+ const pick=(attr,id,on,text)=>`<label class="pick"><input type="checkbox" ${attr}="${id}" ${on?'checked':''}><span>${esc(text)}</span></label>`;
+ dlg.innerHTML=`<h2>${esc(r.name)}</h2>
+ <h3>Credits</h3><p class="hint">Current balance: <b>${r.credits}</b></p>
+ <div class="seg">${[['add','Add'],['remove','Remove'],['set','Set exact']].map((m,n)=>`<label><input type="radio" name="rsm" value="${m[0]}" ${n?'':'checked'}><span>${m[1]}</span></label>`).join('')}</div>
+ <input id="rsAmt" type="number" min="0" step="1" placeholder="Amount" aria-label="Credit amount">
+ <div class="row" style="margin-top:8px">${[5,10,50,100].map(n=>`<button type="button" class="btn ghost sm" data-q="${n}">${n}</button>`).join('')}</div>
+ <p id="rsNew" class="hint" aria-live="polite"></p>
+ <input id="rsWhy" maxlength="100" placeholder="Reason (the reseller sees this)" aria-label="Reason">
+ <h3>Apps they can sell</h3>${apps.map(a=>pick('data-app',a.id,r.app_ids.includes(a.id),a.name)).join('')||'<p class="hint">Create an app first.</p>'}
+ <h3>Plans they can sell</h3><p class="hint">Tick a plan and enter its price in credits per key.</p>
+ ${plans.map(p=>`<div class="planrow">${pick('data-on',p.id,r.prices[p.id],p.name)}<input type="number" min="1" step="1" data-plan="${p.id}" value="${r.prices[p.id]||1}" aria-label="Credits per ${esc(p.name)} key"><span class="hint" data-can="${p.id}"></span></div>`).join('')||'<p class="hint">Create a plan in Licenses first.</p>'}
+ <details style="margin-top:14px"><summary>Recent credit history</summary>${(r.history||[]).map(h=>`<p class="hint">${new Date(h.at*1000).toLocaleDateString()} · ${h.delta>0?'+':''}${h.delta} · ${esc(h.reason)}</p>`).join('')||'<p class="hint">No history yet.</p>'}</details>
  <div class="err" id="ferr" role="alert"></div><div class="row" style="margin-top:12px;justify-content:flex-end"><button class="btn ghost" id="x" type="button">Cancel</button><button class="btn" id="sv" type="button">Save</button></div>`;
- dlg.showModal();$('#x').onclick=()=>dlg.close();
- $('#sv').onclick=async()=>{const prices={};dlg.querySelectorAll('[data-plan]').forEach(i=>{if(i.value)prices[i.dataset.plan]=+i.value});
-  try{await api('POST','/admin/resellers/'+r.id+'/save',{add:+$('#rsAdd').value||0,prices,app_ids:[...dlg.querySelectorAll('[data-app]:checked')].map(i=>+i.dataset.app)});dlg.close();resAdmin()}catch(e){$('#ferr').textContent=e.message}};
+ const mode=()=>dlg.querySelector('[name=rsm]:checked').value,amt=()=>Math.max(0,Math.floor(+$('#rsAmt').value||0));
+ const total=()=>$('#rsAmt').value===''?r.credits:mode()==='set'?amt():Math.max(0,r.credits+(mode()==='add'?amt():-amt()));
+ const preview=()=>{const t=total();$('#rsNew').textContent='New balance: '+t+' credits';
+  dlg.querySelectorAll('[data-plan]').forEach(i=>{const id=i.dataset.plan,on=dlg.querySelector(`[data-on="${id}"]`).checked;i.disabled=!on;dlg.querySelector(`[data-can="${id}"]`).textContent=on&&+i.value>=1?'= '+Math.floor(t/+i.value)+' keys':'not sold'})};
+ dlg.oninput=preview;
+ dlg.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{$('#rsAmt').value=b.dataset.q;preview()});
+ preview();dlg.showModal();
+ const close=()=>{dlg.oninput=null;dlg.close()};
+ $('#x').onclick=close;
+ $('#sv').onclick=async()=>{const prices={};dlg.querySelectorAll('[data-plan]').forEach(i=>{if(!i.disabled)prices[i.dataset.plan]=Math.max(1,Math.floor(+i.value||1))});
+  const body={prices,reason:$('#rsWhy').value,app_ids:[...dlg.querySelectorAll('[data-app]:checked')].map(i=>+i.dataset.app)};
+  if($('#rsAmt').value!=='')body[mode()==='set'?'set':'add']=mode()==='remove'?-amt():amt();
+  try{await api('POST','/admin/resellers/'+r.id+'/save',body);close();toast('Reseller saved','ok');resAdmin()}catch(e){$('#ferr').textContent=e.message}};
+}
+function codeBox(code){
+ const shown=popup('Copy this access code and send it to the reseller. It is shown only once.','Done','',code);
+ const all=document.querySelectorAll('dialog[open]'),d=all[all.length-1],i=d.querySelector('input'),b=document.createElement('button');
+ i.readOnly=true;b.type='button';b.className='btn ghost';b.textContent='Copy code';b.style.marginTop='8px';i.after(b);
+ b.onclick=async()=>{try{await navigator.clipboard.writeText(code);b.textContent='Copied'}catch(e){i.select();b.textContent='Press Ctrl+C or long-press to copy'}};
+ return shown;
 }
 async function rsApi(method,path,body){
  const r=await fetch(apiCfg().url+'/api/v1/reseller'+path,{method,headers:{Authorization:'Bearer '+(localStorage.getItem('nx_rs_'+me.uid)||''),...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined});
