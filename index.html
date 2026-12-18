@@ -1079,13 +1079,13 @@ $('#view').addEventListener('click',async e=>{
 
 /* ---- resellers ---- */
 const rsTable=(h,rows,none)=>rows.length?`<div class="wrap"><table><thead><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`:`<div class="empty">${none}</div>`;
-const rsBtn=(a,id,t)=>`<button type="button" class="icon" data-r="${a}" data-id="${id}">${t}</button>`;
-function rsWire(fn){$('#view').querySelectorAll('[data-r]').forEach(b=>b.onclick=async()=>{try{await fn(b.dataset.r,+b.dataset.id,b)}catch(e){tell(e.message)}})}
+const rsBtn=(a,id,t)=>`<button type="button" class="icon" data-rs="${a}" data-id="${id}">${t}</button>`;
+function rsWire(fn){$('#view').querySelectorAll('[data-rs]').forEach(b=>b.onclick=async()=>{try{await fn(b.dataset.rs,+b.dataset.id,b)}catch(e){tell(e.message)}})}
 async function resAdmin(){
  const v=$('#view');v.innerHTML='<div class="empty">Loading resellers…</div>';
  let L;try{L=(await api('GET','/admin/resellers')).resellers}catch(e){v.innerHTML=`<div class="empty">${esc(e.message)}</div>`;return}
  if(tab!=='res')return;
- v.innerHTML=`<div class="bar"><h2 style="font-size:26px">Resellers</h2><span class="sp"></span><button type="button" class="btn sm" data-r="new">Add reseller</button></div>`+
+ v.innerHTML=`<div class="bar"><h2 style="font-size:26px">Resellers</h2><span class="sp"></span><button type="button" class="btn sm" data-rs="new">Add reseller</button></div>`+
  rsTable(['Name','Credits','Keys','Status',''],L.map(r=>`<tr><td>${esc(r.name)}</td><td>${r.credits}</td><td>${r.keys}</td><td>${r.active?'Active':'Suspended'}</td><td>${rsBtn('edit',r.id,'Credits and access')}${rsBtn('toggle',r.id,r.active?'Suspend':'Activate')}${rsBtn('code',r.id,'New code')}${rsBtn('revoke-keys',r.id,'Revoke all keys')}${rsBtn('delete',r.id,'Delete')}</td></tr>`),'No resellers yet.');
  const showCode=codeBox;
  rsWire(async(a,id)=>{
@@ -1138,11 +1138,11 @@ async function resPanel(){
  const v=$('#view'),k='nx_rs_'+me.uid;let d,msg='';
  if(localStorage.getItem(k)){v.innerHTML='<div class="empty">Loading…</div>';try{d=await rsApi('GET','/me')}catch(e){msg=e.message}}
  if(tab!=='sell')return;
- if(!d){v.innerHTML=`<div class="empty">${esc(msg||'Enter the access code your admin gave you.')}<input id="rsc" type="password" aria-label="Access code" style="margin:12px 0"><button type="button" class="btn" data-r="login">Open reseller panel</button></div>`;
+ if(!d){v.innerHTML=`<div class="empty">${esc(msg||'Enter the access code your admin gave you.')}<input id="rsc" type="password" aria-label="Access code" style="margin:12px 0"><button type="button" class="btn" data-rs="login">Open reseller panel</button></div>`;
   return rsWire(()=>{localStorage.setItem(k,$('#rsc').value.trim());resPanel()})}
- v.innerHTML=`<div class="bar"><h2 style="font-size:26px">${esc(d.name)}</h2><span class="tag">${d.credits} credits</span><span class="sp"></span><button type="button" class="btn ghost sm" data-r="out">Forget code</button></div>
- <div class="row" style="margin-bottom:16px"><select id="rsa" aria-label="App">${d.apps.map(a=>`<option value="${a.id}">${esc(a.name)}</option>`).join('')}</select><select id="rsp" aria-label="Plan">${d.plans.map(p=>`<option value="${p.id}">${esc(p.name)} (${p.cost} credits)</option>`).join('')}</select><input id="rsn" placeholder="Customer note" aria-label="Customer note"><button type="button" class="btn" data-r="gen">Generate key</button></div>`+
- rsTable(['Key','App','Plan','Status','Expires',''],d.keys.map(x=>`<tr><td class="mono">${esc(x.key)}<br>${esc(x.note||'')}</td><td>${esc(x.app)} v${esc(x.version)}</td><td>${esc(x.plan)}</td><td>${esc(x.status)}</td><td>${x.expires_at?new Date(x.expires_at*1000).toLocaleString():'-'}</td><td><button type="button" class="icon" data-r="cp" data-t="${esc(x.key)}">Copy</button>${rsBtn('reset-hwid',x.id,'Reset HWID')}${x.status==='revoked'?rsBtn('restore',x.id,'Restore'):rsBtn('revoke',x.id,'Revoke')}</td></tr>`),'No keys yet.')+
+ v.innerHTML=`<div class="bar"><h2 style="font-size:26px">${esc(d.name)}</h2><span class="tag">${d.credits} credits</span><span class="sp"></span><button type="button" class="btn ghost sm" data-rs="out">Forget code</button></div>
+ <div class="row" style="margin-bottom:16px"><select id="rsa" aria-label="App">${d.apps.map(a=>`<option value="${a.id}">${esc(a.name)}</option>`).join('')}</select><select id="rsp" aria-label="Plan">${d.plans.map(p=>`<option value="${p.id}">${esc(p.name)} (${p.cost} credits)</option>`).join('')}</select><input id="rsn" placeholder="Customer note" aria-label="Customer note"><button type="button" class="btn" data-rs="gen">Generate key</button></div>`+
+ rsTable(['Key','App','Plan','Status','Expires',''],d.keys.map(x=>`<tr><td class="mono">${esc(x.key)}<br>${esc(x.note||'')}</td><td>${esc(x.app)} v${esc(x.version)}</td><td>${esc(x.plan)}</td><td>${esc(x.status)}</td><td>${x.expires_at?new Date(x.expires_at*1000).toLocaleString():'-'}</td><td><button type="button" class="icon" data-rs="cp" data-t="${esc(x.key)}">Copy</button>${rsBtn('reset-hwid',x.id,'Reset HWID')}${x.status==='revoked'?rsBtn('restore',x.id,'Restore'):rsBtn('revoke',x.id,'Revoke')}</td></tr>`),'No keys yet.')+
  `<h3 style="margin:20px 0 8px">Credit history</h3>`+rsTable(['When','Change','Reason'],d.history.map(h=>`<tr><td>${new Date(h.at*1000).toLocaleString()}</td><td>${h.delta>0?'+':''}${h.delta}</td><td>${esc(h.reason)}</td></tr>`),'No history yet.');
  rsWire(async(a,id,b)=>{
   if(a==='cp')return copy(b.dataset.t);
